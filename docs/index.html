@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emotion in parliamentary speeches</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+<style>
+  :root {
+    color-scheme: light;
+    --surface-0: #f6f5f2;
+    --surface-1: #fcfcfb;
+    --border: #e3e1db;
+    --text-primary: #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted: #7a7974;
+    --grid: #e9e7e2;
+    --accent: #2a78d6;
+    --s-assemblee: #2a78d6;
+    --s-senat: #eb6834;
+    --s-uk_commons: #1baf7a;
+    --s-us_congress: #eda100;
+    --s-italy: #e87ba4;
+    --div-neg: #2a78d6;
+    --div-mid: #f0efec;
+    --div-pos: #eb6834;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --surface-0: #121211;
+      --surface-1: #1a1a19;
+      --border: #2e2e2c;
+      --text-primary: #f0efec;
+      --text-secondary: #c3c2b7;
+      --text-muted: #8f8e88;
+      --grid: #2a2a28;
+      --accent: #3987e5;
+      --s-assemblee: #3987e5;
+      --s-senat: #d95926;
+      --s-uk_commons: #199e70;
+      --s-us_congress: #c98500;
+      --s-italy: #d55181;
+      --div-neg: #3987e5;
+      --div-mid: #383835;
+      --div-pos: #d95926;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--surface-0); color: var(--text-primary);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  header, section, footer { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  header { padding-top: 56px; padding-bottom: 24px; }
+  .kicker { color: var(--text-secondary); font-size: 14px; letter-spacing: .04em; text-transform: uppercase; }
+  h1 { font-size: 40px; line-height: 1.15; margin: 8px 0 12px; }
+  h2 { font-size: 26px; margin: 0 0 8px; }
+  h3 { font-size: 17px; margin: 0 0 4px; }
+  p.lead { font-size: 19px; color: var(--text-secondary); max-width: 760px; }
+  section { padding-top: 40px; padding-bottom: 8px; }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin: 16px 0; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 24px; }
+  .tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .tile .value { font-size: 34px; font-weight: 650; line-height: 1.1; }
+  .tile .label { color: var(--text-secondary); font-size: 14px; margin-top: 4px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 8px; }
+  .controls label { color: var(--text-secondary); font-size: 14px; margin-right: 4px; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .seg button {
+    background: var(--surface-1); color: var(--text-primary); border: 0; padding: 6px 12px; font: inherit; font-size: 14px;
+    cursor: pointer; border-right: 1px solid var(--border);
+  }
+  .seg button:last-child { border-right: 0; }
+  .seg button[aria-pressed="true"] { background: var(--text-primary); color: var(--surface-1); }
+  select { font: inherit; font-size: 14px; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface-1); color: var(--text-primary); }
+  .chart { width: 100%; height: 420px; }
+  .note { color: var(--text-secondary); font-size: 14px; }
+  .finding { border-left: 3px solid var(--accent); padding: 2px 0 2px 14px; margin: 12px 0; }
+  details { margin-top: 8px; }
+  details summary { cursor: pointer; color: var(--text-secondary); font-size: 14px; }
+  table { border-collapse: collapse; font-size: 13px; margin-top: 8px; width: 100%; }
+  th, td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--border); }
+  th:first-child, td:first-child { text-align: left; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 800px) { .two { grid-template-columns: 1fr; } h1 { font-size: 30px; } }
+  footer { padding-top: 40px; padding-bottom: 56px; color: var(--text-secondary); font-size: 14px; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="kicker">Hi!ckathon #7 · AI &amp; Democracy · Team 31</div>
+  <h1>Emotion in parliamentary speeches</h1>
+  <p class="lead">Are some parliaments more emotional than others? We scored the valence and arousal of 1.5 million
+    speeches from France, the UK, the US and Italy (without any emotion labels) and compared similar speeches.</p>
+  <div class="tiles" id="tiles"></div>
+</header>
+
+<section id="parliaments">
+  <h2>1. Comparing parliaments</h2>
+  <p class="note">Gap of each parliament to the UK House of Commons. "Raw" compares plain averages. "Adjusted" compares
+    speeches of the same topic, the same 5-year period and the same length, so that a chamber is not called emotional
+    only because it talks more about immigration or makes shorter interventions.</p>
+  <div class="card">
+    <div class="controls"><label>Measure</label><div class="seg" data-target="eff-emotion"></div></div>
+    <div id="chart-effects" class="chart" style="height:340px"></div>
+    <details><summary>Table view</summary><div id="table-effects"></div></details>
+  </div>
+  <div class="card">
+    <h3>Transcripts are not written the same way</h3>
+    <p class="note">Share of speeches containing an exclamation mark, a question mark or a recorded interruption. French
+      reports print exclamation marks in a quarter of the speeches; Hansard and the Congressional Record almost never
+      do. A model that reads punctuation as emotion would confuse an editorial convention with a mood.</p>
+    <div id="chart-transcription" class="chart" style="height:320px"></div>
+  </div>
+</section>
+
+<section id="trends">
+  <h2>2. Emotionality over time</h2>
+  <div class="card">
+    <div class="controls">
+      <label>Measure</label><div class="seg" data-target="trend-emotion"></div>
+    </div>
+    <div id="chart-trends" class="chart"></div>
+    <p class="note">Yearly mean with its 95% confidence band; years with fewer than 200 speeches are hidden.</p>
+  </div>
+</section>
+
+<section id="themes">
+  <h2>3. Which topics heat up the chamber?</h2>
+  <div class="card">
+    <div class="controls"><label>Measure</label><div class="seg" data-target="theme-emotion"></div></div>
+    <div id="chart-themes" class="chart" style="height:460px"></div>
+    <p class="note">Each cell: mean emotion of speeches on a theme minus the mean of all themed speeches of the same parliament.
+      Orange is above the chamber's own average, blue below.</p>
+  </div>
+</section>
+
+<section id="method">
+  <h2>4. How we measure it</h2>
+  <div class="card" id="method-text">
+    <p>There are no emotion labels in the data, so we built the score ourselves. We start from the NRC emotion
+      lexicon (mean valence and arousal of the words of each speech, with negated words partly reversed). Then we train
+      a text model (TF-IDF + ridge, a small transformer trained from scratch, and XGBoost) to predict this score from
+      the text without seeing the lexicon. For each speech we mix the two: long speeches mostly keep the lexicon score,
+      short ones mostly use the text model. No pre-trained model is used.</p>
+  </div>
+</section>
+
+<section id="limits">
+  <h2>5. Limits</h2>
+  <div class="card">
+    <ul>
+      <li>Emotion scores come from text only: tone of voice, gestures and the room are invisible.</li>
+      <li>Without labels, the measure is anchored on an emotion lexicon and inherits its view of which words are
+        pleasant or agitated; agreement between the lexicon and the text model is evidence, not proof.</li>
+      <li>French and English speeches are scored in their own language; part of any cross-country gap can come from the
+        measurement, not the speakers.</li>
+      <li>Topic tags rely on a fixed keyword dictionary (10 themes); most procedural interventions have no theme.</li>
+      <li>Results describe chambers and periods, never individual members of parliament.</li>
+    </ul>
+  </div>
+</section>
+
+<footer>
+  <p>The present code is developed during a contest called « HI!CKATHON » organized at the request of HEC Paris and
+    Institut Polytechnique de Paris, in the context of the Hi ! PARIS Center. Results are experimental and educational:
+    they are not an assessment of the people concerned.</p>
+</footer>
+
+<script>
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const ORDER = ["assemblee", "senat", "uk_commons", "us_congress", "italy"];
+const EMOTIONS = ["valence", "arousal"];
+const state = { "eff-emotion": "arousal", "trend-emotion": "arousal", "theme-emotion": "arousal" };
+let D = {};
+
+function baseLayout(extra = {}) {
+  return Object.assign({
+    paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
+    font: { family: "system-ui, sans-serif", size: 13, color: css("--text-secondary") },
+    margin: { l: 60, r: 130, t: 10, b: 40 },
+    xaxis: { gridcolor: css("--grid"), zerolinecolor: css("--border"), linecolor: css("--border") },
+    yaxis: { gridcolor: css("--grid"), zerolinecolor: css("--border"), linecolor: css("--border") },
+    hoverlabel: { bgcolor: css("--surface-1"), bordercolor: css("--border"), font: { color: css("--text-primary") } },
+    legend: { orientation: "h", y: 1.12, x: 0 },
+  }, extra);
+}
+const CONFIG = { displayModeBar: false, responsive: true };
+const label = s => D.meta.parliaments[s] || s;
+const color = s => css("--s-" + s);
+
+function segmented(target, onChange) {
+  document.querySelectorAll(`.seg[data-target="${target}"]`).forEach(el => {
+    el.innerHTML = EMOTIONS.map(e => `<button data-v="${e}" aria-pressed="${state[target] === e}">${e[0].toUpperCase() + e.slice(1)}</button>`).join("");
+    el.onclick = ev => {
+      const v = ev.target.dataset.v; if (!v) return;
+      state[target] = v;
+      el.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === v));
+      onChange();
+    };
+  });
+}
+
+function tiles() {
+  const s = D.parliaments.summary.arousal;
+  const n = D.meta.n_speeches;
+  const tr = Object.fromEntries(D.parliaments.transcription.map(r => [r.source, r]));
+  const excl = (100 * (tr.assemblee.exclamation_share + tr.senat.exclamation_share) / 2).toFixed(0);
+  const exclEn = (100 * (tr.uk_commons.exclamation_share + tr.us_congress.exclamation_share) / 2).toFixed(1);
+  const items = [
+    [(n / 1e6).toFixed(2) + "M", "speeches analysed, 1988 to 2026"],
+    [String(s.length), "parliaments compared"],
+    [excl + "% vs " + exclEn + "%", "speeches with '!' in French vs English transcripts"],
+  ];
+  if (D.model) items.push([D.model.score, D.model.label]);
+  document.getElementById("tiles").innerHTML = items.map(([v, l]) => `<div class="tile"><div class="value">${v}</div><div class="label">${l}</div></div>`).join("");
+}
+
+function drawEffects() {
+  const e = state["eff-emotion"];
+  const rows = D.parliaments.effects[e].concat([{ source: "uk_commons", raw_effect: 0, raw_se: 0, adjusted_effect: 0, adjusted_se: 0 }])
+    .sort((a, b) => ORDER.indexOf(a.source) - ORDER.indexOf(b.source));
+  const y = rows.map(r => r.source === "uk_commons" ? label(r.source) + " (reference)" : label(r.source));
+  const traces = rows.map((r, i) => ({ type: "scatter", mode: "lines", x: [r.raw_effect, r.adjusted_effect], y: [y[i], y[i]],
+    line: { color: css("--text-muted"), width: 2 }, hoverinfo: "skip", showlegend: false }));
+  traces.push({ type: "scatter", mode: "markers", name: "Raw gap (plain averages)", y, x: rows.map(r => r.raw_effect),
+    marker: { size: 11, symbol: "circle-open", color: rows.map(r => color(r.source)), line: { width: 2 } },
+    hovertemplate: "%{y}<br>raw gap: %{x:+.4f}<extra></extra>" });
+  traces.push({ type: "scatter", mode: "markers", name: "Adjusted gap (same topic, period, length)", y, x: rows.map(r => r.adjusted_effect),
+    error_x: { type: "data", array: rows.map(r => 1.96 * r.adjusted_se), color: css("--text-muted"), thickness: 1, width: 0 },
+    marker: { size: 12, color: rows.map(r => color(r.source)), line: { color: css("--surface-1"), width: 2 } },
+    hovertemplate: "%{y}<br>adjusted gap: %{x:+.4f}<extra></extra>" });
+  Plotly.react("chart-effects", traces, baseLayout({ margin: { l: 230, r: 30, t: 10, b: 50 },
+    xaxis: { title: { text: `${e}: gap to the UK House of Commons` }, gridcolor: css("--grid"), zerolinecolor: css("--text-muted"), zerolinewidth: 1 },
+    yaxis: { autorange: "reversed", gridcolor: "rgba(0,0,0,0)" } }), CONFIG);
+  document.getElementById("table-effects").innerHTML = "<table><tr><th>Parliament</th><th>Raw gap</th><th>Adjusted gap</th><th>95% CI (adjusted)</th></tr>" +
+    rows.map((r, i) => `<tr><td>${y[i]}</td><td>${r.raw_effect.toFixed(4)}</td><td>${r.adjusted_effect.toFixed(4)}</td><td>±${(1.96 * r.adjusted_se).toFixed(4)}</td></tr>`).join("") + "</table>";
+}
+
+function drawTranscription() {
+  const rows = D.parliaments.transcription.slice().sort((a, b) => ORDER.indexOf(a.source) - ORDER.indexOf(b.source));
+  const metrics = [["exclamation_share", "Exclamation mark"], ["question_share", "Question mark"], ["interruption_share", "Recorded interruption"]];
+  const traces = rows.map(r => ({
+    type: "bar", name: label(r.source), x: metrics.map(m => m[1]), y: metrics.map(m => 100 * r[m[0]]),
+    marker: { color: color(r.source), line: { color: css("--surface-1"), width: 2 } },
+    hovertemplate: label(r.source) + "<br>%{x}: %{y:.2f}% of speeches<extra></extra>",
+  }));
+  Plotly.react("chart-transcription", traces, baseLayout({ barmode: "group", margin: { l: 50, r: 20, t: 30, b: 40 },
+    yaxis: { title: { text: "% of speeches" }, gridcolor: css("--grid") } }), CONFIG);
+}
+
+function drawTrends() {
+  const e = state["trend-emotion"];
+  const rows = D.trends[e];
+  const traces = [];
+  const annotations = [];
+  ORDER.forEach(s => {
+    const r = rows.filter(d => d.source === s).sort((a, b) => a.year - b.year);
+    if (!r.length) return;
+    const x = r.map(d => d.year);
+    traces.push({ x: x.concat(x.slice().reverse()), y: r.map(d => d.mean + d.ci95).concat(r.map(d => d.mean - d.ci95).reverse()),
+      fill: "toself", fillcolor: color(s), opacity: 0.15, line: { width: 0 }, hoverinfo: "skip", showlegend: false, type: "scatter" });
+    traces.push({ x, y: r.map(d => d.mean), name: label(s), type: "scatter", mode: "lines+markers",
+      line: { color: color(s), width: 2 }, marker: { size: 5, color: color(s), line: { color: css("--surface-1"), width: 1 } },
+      customdata: r.map(d => d.n), hovertemplate: label(s) + " %{x}<br>" + e + ": %{y:.4f}<br>%{customdata} speeches<extra></extra>" });
+  });
+  Plotly.react("chart-trends", traces, baseLayout({ annotations, hovermode: "closest", margin: { l: 60, r: 20, t: 10, b: 40 },
+    yaxis: { title: { text: "mean " + e }, gridcolor: css("--grid") }, xaxis: { gridcolor: css("--grid") } }), CONFIG);
+}
+
+function drawThemes() {
+  const e = state["theme-emotion"];
+  const themes = Object.keys(D.meta.themes);
+  const srcs = ORDER.filter(s => D.themes.some(r => r.source === s));
+  const z = themes.map(t => srcs.map(s => { const r = D.themes.find(d => d.source === s && d.main_theme === t); return r ? r[e + "_rel"] : null; }));
+  const text = themes.map(t => srcs.map(s => { const r = D.themes.find(d => d.source === s && d.main_theme === t); return r ? `${(100 * r.share).toFixed(1)}% of speeches` : ""; }));
+  const m = Math.max(...z.flat().filter(v => v !== null).map(Math.abs));
+  Plotly.react("chart-themes", [{
+    type: "heatmap", z, x: srcs.map(label), y: themes.map(t => D.meta.themes[t]), text, zmin: -m, zmax: m, xgap: 2, ygap: 2,
+    colorscale: [[0, css("--div-neg")], [0.5, css("--div-mid")], [1, css("--div-pos")]],
+    hovertemplate: "%{y} · %{x}<br>" + e + " vs chamber mean: %{z:+.4f}<br>%{text}<extra></extra>",
+    colorbar: { thickness: 10, outlinewidth: 0, tickfont: { size: 11 } },
+  }], baseLayout({ margin: { l: 200, r: 20, t: 10, b: 60 }, yaxis: { autorange: "reversed" } }), CONFIG);
+}
+
+async function main() {
+  const names = ["meta", "trends", "parliaments", "themes"];
+  const loaded = await Promise.all(names.map(n => fetch(`data/${n}.json`).then(r => r.json())));
+  names.forEach((n, i) => D[n] = loaded[i]);
+  D.model = await fetch("data/model.json").then(r => r.ok ? r.json() : null).catch(() => null);
+  tiles();
+  segmented("eff-emotion", drawEffects); drawEffects(); drawTranscription();
+  segmented("trend-emotion", drawTrends); drawTrends();
+  segmented("theme-emotion", drawThemes); drawThemes();
+}
+main();
+</script>
+</body>
+</html>
